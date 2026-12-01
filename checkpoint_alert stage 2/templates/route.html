@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Route assistance - Checkpoint Alert{% endblock %}
+{% block content %}
+<h1>Route assistance</h1>
+<p>Finds the <strong>fastest</strong> route between two intersections (Dijkstra's algorithm with a min-heap). Travel time is the distance at an assumed {{ speed }} km/h plus the delay of every active checkpoint on the road.</p>
+
+{% if intersections|length >= 2 %}
+<form method="get" class="form-row">
+  <label>Start
+    <select name="start_id">{% for i in intersections %}<option value="{{ i.id }}" {{ 'selected' if i.id == start_id }}>{{ i.name }}</option>{% endfor %}</select>
+  </label>
+  <label>Destination
+    <select name="end_id">{% for i in intersections %}<option value="{{ i.id }}" {{ 'selected' if i.id == end_id }}>{{ i.name }}</option>{% endfor %}</select>
+  </label>
+  <button class="btn">Find fastest route</button>
+</form>
+{% else %}
+<p class="empty">Add at least two intersections on the Roads page to use route assistance.</p>
+{% endif %}
+
+{% if message %}<div class="flash error">{{ message }}</div>{% endif %}
+
+{% if steps %}
+<section>
+  <h2>Fastest route: {{ total_minutes }} min</h2>
+  <p>{{ steps|length }} road{{ 's' if steps|length != 1 }}, {{ total_km }} km &middot;
+     driving {{ drive_minutes }} min
+     {% if delay_minutes %}+ checkpoint delay <strong>{{ delay_minutes }} min</strong>{% else %}&middot; no active checkpoints on this route{% endif %}</p>
+  <div class="table-wrap"><table>
+    <tr><th>Step</th><th>From</th><th>To</th><th>Distance</th><th>Driving time</th><th>Active checkpoints</th></tr>
+    {% for s in steps %}
+    <tr>
+      <td>{{ loop.index }}</td><td>{{ s.from }}</td><td>{{ s.to }}</td><td>{{ s.km }} km</td><td>{{ s.drive }} min</td>
+      <td>{% if s.checkpoints %}{% for c in s.checkpoints %}{{ c.description }} ({{ c.delay_minutes }} min){% if not loop.last %}<br>{% endif %}{% endfor %}{% else %}None{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+</section>
+{% endif %}
+{% endblock %}
