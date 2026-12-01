@@ -1,0 +1,196 @@
+"""database.py - everything that talks to SQLite lives here."""
+import os
+import sqlite3
+
+DB_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "checkpoint_alert.db")
+
+
+def get_connection():
+    conn = sqlite3.connect(DB_FILE)
+    conn.row_factory = sqlite3.Row            # lets us use row["name"]
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
+
+
+def run_query(sql, params=()):
+    conn = get_connection()
+    rows = conn.execute(sql, params).fetchall()
+    conn.close()
+    return rows
+
+
+def run_change(sql, params=()):
+    conn = get_connection()
+    cursor = conn.execute(sql, params)
+    conn.commit()
+    new_id = cursor.lastrowid
+    conn.close()
+    return new_id
+
+
+def init_db():
+    """Create the tables if they do not exist yet."""
+    conn = get_connection()
+    conn.executescript("""
+        CREATE TABLE IF NOT EXISTS intersections (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL UNIQUE,
+            description TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS roads (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            start_id INTEGER NOT NULL REFERENCES intersections(id),
+            end_id INTEGER NOT NULL REFERENCES intersections(id),
+            distance_km REAL NOT NULL,
+            one_way INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS reports (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            road_id INTEGER NOT NULL REFERENCES roads(id) ON DELETE CASCADE,
+            description TEXT NOT NULL,
+            delay_minutes INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'Active',
+            reported_at TEXT NOT NULL
+        );
+    """)
+    conn.commit()
+    conn.close()
+
+
+# ---------------- intersections ----------------
+def get_intersections():
+    return run_query("SELECT * FROM intersections ORDER BY id")
+
+
+def get_intersection(intersection_id):
+    rows = run_query("SELECT * FROM intersections WHERE id = ?", (intersection_id,))
+    return rows[0] if rows else None
+
+
+def intersection_name_exists(name, ignore_id=0):
+    rows = run_query("SELECT id FROM intersections WHERE lower(name) = lower(?) AND id != ?",
+                     (name, ignore_id))
+    return len(rows) > 0
+
+
+def add_intersection(name, description):
+    return run_change("INSERT INTO intersections (name, description) VALUES (?, ?)",
+                      (name, description))
+
+
+def update_intersection(intersection_id, name, description):
+    run_change("UPDATE intersections SET name = ?, description = ? WHERE id = ?",
+               (name, description, intersection_id))
+
+
+def count_roads_at_intersection(intersection_id):
+    rows = run_query("SELECT COUNT(*) AS total FROM roads WHERE start_id = ? OR end_id = ?",
+                     (intersection_id, intersection_id))
+    return rows[0]["total"]
+
+
+def delete_intersection(intersection_id):
+    run_change("DELETE FROM intersections WHERE id = ?", (intersection_id,))
+
+
+# ---------------- roads ----------------
+def get_roads():
+    return run_query("""
+        SELECT r.*, s.name AS start_name, e.name AS end_name
+        FROM roads r
+        JOIN intersections s ON r.start_id = s.id
+        JOIN intersections e ON r.end_id = e.id
+        ORDER BY r.id
+    """)
+
+
+def get_road(road_id):
+    for road in get_roads():
+        if road["id"] == road_id:
+            return road
+    return None
+
+
+def road_exists(start_id, end_id, ignore_id=0):
+    rows = run_query("SELECT id FROM roads WHERE start_id = ? AND end_id = ? AND id != ?",
+                     (start_id, end_id, ignore_id))
+    return len(rows) > 0
+
+
+def add_road(start_id, end_id, distance_km, one_way):
+    return run_change("INSERT INTO roads (start_id, end_id, distance_km, one_way) VALUES (?, ?, ?, ?)",
+                      (start_id, end_id, distance_km, one_way))
+
+
+def update_road(road_id, start_id, end_id, distance_km, one_way):
+    run_change("UPDATE roads SET start_id = ?, end_id = ?, distance_km = ?, one_way = ? WHERE id = ?",
+               (start_id, end_id, distance_km, one_way, road_id))
+
+
+def delete_road(road_id):
+    run_change("DELETE FROM roads WHERE id = ?", (road_id,))   # its reports are deleted too
+
+
+# ---------------- checkpoint reports ----------------
+def get_reports():
+    return run_query("SELECT * FROM reports ORDER BY id")
+
+
+def get_report(report_id):
+    rows = run_query("SELECT * FROM reports WHERE id = ?", (report_id,))
+    return rows[0] if rows else None
+
+
+def add_report(road_id, description, delay_minutes, status, reported_at):
+    return run_change("""INSERT INTO reports (road_id, description, delay_minutes, status, reported_at)
+                         VALUES (?, ?, ?, ?, ?)""",
+                      (road_id, description, delay_minutes, status, reported_at))
+
+
+def update_report(report_id, road_id, description, delay_minutes, status):
+    run_change("""UPDATE reports SET road_id = ?, description = ?, delay_minutes = ?, status = ?
+                  WHERE id = ?""", (road_id, description, delay_minutes, status, report_id))
+
+
+def delete_report(report_id):
+    run_change("DELETE FROM reports WHERE id = ?", (report_id,))
+
+
+# ---------------- sample data ----------------
+def load_sample_data():
+    """Erase everything and fill the database with a small simulated road network."""
+    conn = get_connection()
+    conn.execute("DELETE FROM reports")
+    conn.execute("DELETE FROM roads")
+    conn.execute("DELETE FROM intersections")
+    conn.execute("DELETE FROM sqlite_sequence")        # ids start from 1 again
+    ids = {}
+    names = ["PUP Santa Maria Gate", "Pulong Buhangin Junction", "Santa Maria Town Proper",
+             "Balagtas Crossing", "Bocaue Exit", "Bocaue Town Proper",
+             "Marilao Interchange", "Meycauayan Terminal"]
+    for name in names:
+        ids[name] = conn.execute("INSERT INTO intersections (name, description) VALUES (?, ?)",
+                                 (name, "Simulated location")).lastrowid
+    # (from, to, distance in km, one_way)  - distances are made up for the simulation
+    roads = [("PUP Santa Maria Gate", "Pulong Buhangin Junction", 0.8, 0),
+             ("Pulong Buhangin Junction", "Santa Maria Town Proper", 2.5, 0),
+             ("Santa Maria Town Proper", "Balagtas Crossing", 4.0, 0),
+             ("Pulong Buhangin Junction", "Bocaue Exit", 5.5, 0),
+             ("Bocaue Exit", "Bocaue Town Proper", 1.5, 0),
+             ("Balagtas Crossing", "Bocaue Town Proper", 6.0, 0),
+             ("Bocaue Exit", "Marilao Interchange", 4.5, 1),
+             ("Bocaue Town Proper", "Marilao Interchange", 5.0, 0)]
+    road_ids = []
+    for start, end, km, one_way in roads:
+        road_ids.append(conn.execute(
+            "INSERT INTO roads (start_id, end_id, distance_km, one_way) VALUES (?, ?, ?, ?)",
+            (ids[start], ids[end], km, one_way)).lastrowid)
+    reports = [(3, "Police checkpoint, vehicles being inspected", 10, "Active", "2026-12-01 07:30"),
+               (2, "Checkpoint removed after inspection", 0, "Cleared", "2026-11-30 18:00"),
+               (6, "Inspection lane, traffic moving slowly", 15, "Active", "2026-12-01 08:10"),
+               (0, "ID check near the campus gate", 5, "Active", "2026-12-01 06:45")]
+    for index, desc, delay, status, when in reports:
+        conn.execute("""INSERT INTO reports (road_id, description, delay_minutes, status, reported_at)
+                        VALUES (?, ?, ?, ?, ?)""", (road_ids[index], desc, delay, status, when))
+    conn.commit()
+    conn.close()
