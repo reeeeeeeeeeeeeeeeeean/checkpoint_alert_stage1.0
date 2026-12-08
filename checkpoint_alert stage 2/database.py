@@ -261,6 +261,7 @@ def load_sample_data():
 
     # add here expanded uhhh santa maria road network
     add_santa_maria_roads()
+    update_intersection_descriptions()
 
 
 def add_santa_maria_roads():
@@ -319,3 +320,82 @@ def add_santa_maria_roads():
         )
 
     print("Santa Maria road network added or already exists.")
+
+def update_intersection_descriptions():
+    """Replace generic intersection descriptions with location details."""
+
+    descriptions = {
+        "PUP Santa Maria Gate":
+            "PUP Sta. Maria campus entrance at Km 38, Sitio Gulod, Brgy. Pulong Buhangin.",
+
+        "Pulong Buhangin Junction":
+            "Road junction in Brgy. Pulong Buhangin, near the Norzagaray-Santa Maria road network.",
+
+        "Santa Maria Town Proper":
+            "Santa Maria town center in Poblacion, with municipal offices, shops, and commercial activity.",
+
+        "Balagtas Crossing":
+            "Road crossing and local junction in Balagtas, Bulacan.",
+
+        "Bocaue Exit":
+            "NLEX Bocaue Exit area, providing highway access to Bocaue and nearby local roads.",
+
+        "Bocaue Town Proper":
+            "Bocaue town center, with local businesses and municipal services.",
+
+        "Marilao Interchange":
+            "Highway interchange area connecting traffic to Marilao and nearby local roads.",
+
+        "Meycauayan Terminal":
+            "Transport terminal area in Meycauayan; exact terminal name is not specified in this project.",
+
+        "Garden Village":
+            "Residential subdivision in Pulong Buhangin. Garden Village Multipurpose Hall is a local landmark.",
+
+        "Tierra De Santa Maria":
+            "Residential subdivision in Pulong Buhangin with internal streets and housing blocks.",
+
+        "Cityland":
+            "Cityland Subdivision in Pulong Buhangin. The Pulong Buhangin Barangay Hall is listed on Cityland Street.",
+
+        "Gulod":
+            "Sitio Gulod in Brgy. Pulong Buhangin, where the PUP Sta. Maria campus is located.",
+
+        "KM 37":
+            "Km 37 marker along Norzagaray-Santa Maria Road in Pulong Buhangin.",
+
+        "Caypombo":
+            "Brgy. Caypombo, a residential and local-road area in Santa Maria.",
+
+        "Guyong":
+            "Brgy. Guyong, served by Norzagaray-Santa Maria Road and local barangay roads.",
+
+        "Camella KM37 Bypass Junction":
+            "Project road node near the Camella KM 37 area. Exact bypass entrance needs map-pin verification.",
+
+        "KM38 Road Bypass Junction":
+            "Project road node near the Km 38 and PUP Sta. Maria area. Exact bypass alignment needs verification.",
+
+        "Balasing":
+            "Brgy. Balasing, connected by Balasing-San Jose Road and the Pulong Buhangin-Balasing-Catmon road corridor.",
+
+        "Catmon":
+            "Brgy. Catmon, along the Santa Maria-San Jose via Catmon road corridor.",
+
+        "Bulac":
+            "Brgy. Bulac, with local roads connecting toward San Jose Patag and other Santa Maria barangays.",
+
+        "San Jose Patag":
+            "Brgy. San Jose Patag, along the Santa Maria-San Jose road corridor.",
+
+        "Mag-asawang Sapa":
+            "Brgy. Mag-asawang Sapa, connected to the Caypombo-Mag-asawang Sapa road corridor.",
+    }
+
+    for name, description in descriptions.items():
+        run_change(
+            "UPDATE intersections SET description = ? WHERE name = ?",
+            (description, name)
+        )
+
+    print("Intersection descriptions updated.")
