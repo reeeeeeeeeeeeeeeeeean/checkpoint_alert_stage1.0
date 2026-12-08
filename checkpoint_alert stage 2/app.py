@@ -175,7 +175,7 @@ def dashboard():
 def load_sample():
     database.load_sample_data()
     initialize_structures()
-    flash("Sample data loaded. The graph and linked lists were rebuilt.", "success")
+    flash("Ready to ride the road with you, Master", "success! hehe")
     return redirect(url_for("dashboard"))
 
 
