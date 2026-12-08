@@ -299,8 +299,8 @@ def add_checkpoint():
         key = make_report_key(values["road_id"], values["description"])
         if values["status"] == "Active" and active_report_key_is_used(key):
             flash(
-                "An Active checkpoint with this description already exists on this road.",
-                "error",
+                "Hehe, whoops! An Active checkpoint with this description already exists on this road. UwU",
+                "engkkk, error error",
             )
         else:
             when = datetime.now().strftime("%Y-%m-%d %H:%M")
@@ -322,7 +322,7 @@ def add_checkpoint():
 def edit_checkpoint(report_id):
     report = database.get_report(report_id)
     if report is None:
-        flash("That report no longer exists.", "error")
+        flash("woah! that doesn't exist no moreeee", "error")
         return redirect(url_for("checkpoints_page"))
     if request.method == "POST":
         values, error = read_report_form()
@@ -335,7 +335,7 @@ def edit_checkpoint(report_id):
                 and active_report_key_is_used(new_key, exclude_report_id=report_id)
             ):
                 flash(
-                    "An Active checkpoint with this description already exists on this road.",
+                    "Hehe, whoops! An Active checkpoint with this description already exists on this road. UwU",
                     "error",
                 )
             else:
