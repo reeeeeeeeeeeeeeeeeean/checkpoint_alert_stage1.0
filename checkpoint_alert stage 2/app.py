@@ -100,11 +100,16 @@ def road_label(road):
 def all_reports():
     """Collect every report from every linked list (newest first)."""
     result = []
+
     for road in database.get_roads():
-        for report in reports_by_road[road["id"]].to_list():
-            item = dict(report)
-            item["road_label"] = road_label(road)
-            result.append(item)
+        road_reports = reports_by_road.get(road["id"])
+
+        if road_reports is not None:
+            for report in road_reports.to_list():
+                item = dict(report)
+                item["road_label"] = road_label(road)
+                result.append(item)
+
     result.sort(key=lambda r: r["id"], reverse=True)
     return result
 

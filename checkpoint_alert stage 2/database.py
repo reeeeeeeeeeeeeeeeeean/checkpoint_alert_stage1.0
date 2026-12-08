@@ -111,15 +111,79 @@ def get_road(road_id):
     return None
 
 
+
 def road_exists(start_id, end_id, ignore_id=0):
-    rows = run_query("SELECT id FROM roads WHERE start_id = ? AND end_id = ? AND id != ?",
-                     (start_id, end_id, ignore_id))
+    """Check for a road in either direction."""
+    rows = run_query("""
+        SELECT id
+        FROM roads
+        WHERE (
+            (start_id = ? AND end_id = ?)
+            OR
+            (start_id = ? AND end_id = ?)
+        )
+        AND id != ?
+    """, (start_id, end_id, end_id, start_id, ignore_id))
+
     return len(rows) > 0
 
 
 def add_road(start_id, end_id, distance_km, one_way):
     return run_change("INSERT INTO roads (start_id, end_id, distance_km, one_way) VALUES (?, ?, ?, ?)",
                       (start_id, end_id, distance_km, one_way))
+
+def get_or_create_intersection(name, description=""):
+    """Reuse an intersection if it already exists; otherwise create it."""
+    rows = run_query(
+        "SELECT id FROM intersections WHERE lower(name) = lower(?)",
+        (name,)
+    )
+
+    if rows:
+        return rows[0]["id"]
+
+    return add_intersection(name, description)
+
+
+def road_connection_exists(start_id, end_id, one_way=0):
+    """Check whether a road connection already exists."""
+    if one_way:
+        rows = run_query(
+            """
+            SELECT id FROM roads
+            WHERE start_id = ? AND end_id = ?
+            """,
+            (start_id, end_id)
+        )
+    else:
+        rows = run_query(
+            """
+            SELECT id FROM roads
+            WHERE (start_id = ? AND end_id = ?)
+               OR (start_id = ? AND end_id = ?)
+            """,
+            (start_id, end_id, end_id, start_id)
+        )
+
+    return len(rows) > 0
+
+
+def add_road_if_missing(start_name, end_name, distance_km, one_way=0):
+    """Add a road only if the connection does not already exist."""
+    if distance_km <= 0:
+        raise ValueError("Road distance must be greater than zero.")
+
+    start_id = get_or_create_intersection(start_name)
+    end_id = get_or_create_intersection(end_name)
+
+    if road_connection_exists(start_id, end_id, one_way):
+        print(f"Skipped existing road: {start_name} -> {end_name}")
+        return None
+
+    road_id = add_road(start_id, end_id, distance_km, one_way)
+
+    print(f"Added road: {start_name} -> {end_name} ({distance_km} km)")
+    return road_id
 
 
 def update_road(road_id, start_id, end_id, distance_km, one_way):
@@ -194,3 +258,64 @@ def load_sample_data():
                         VALUES (?, ?, ?, ?, ?)""", (road_ids[index], desc, delay, status, when))
     conn.commit()
     conn.close()
+
+    # add here expanded uhhh santa maria road network
+    add_santa_maria_roads()
+
+
+def add_santa_maria_roads():
+    """
+    Add the Santa Maria road network without deleting existing roads.
+
+    Distances marked ESTIMATED are provisional and should be
+    replaced with verified driving distances later.
+    """
+
+    roads = [
+
+        # MAIN ROUTE
+        ("Garden Village", "Tierra De Santa Maria", 0.5),
+        ("Tierra De Santa Maria", "Cityland", 0.6),
+        ("Cityland", "Gulod", 0.7),
+        ("Gulod", "PUP Santa Maria Gate", 0.5),
+
+        # This connection already exists in your database.
+        # The helper will skip it instead of duplicating it.
+        ("PUP Santa Maria Gate", "Pulong Buhangin Junction", 0.8),
+
+        ("Pulong Buhangin Junction", "KM 37", 1.2),
+        ("KM 37", "Caypombo", 3.5),
+        ("Caypombo", "Guyong", 5.5),
+        ("Guyong", "Santa Maria Town Proper", 2.6),
+
+        # BALASING SHORTCUT / BILUCAO BYPASS
+        ("KM 37", "Camella KM37 Bypass Junction", 0.2),
+        ("Camella KM37 Bypass Junction",
+         "KM38 Road Bypass Junction", 0.4),
+        ("KM38 Road Bypass Junction", "Balasing", 1.2),
+
+        # BALASING - CATMON
+        ("Balasing", "Catmon", 3.0),
+
+        # CATMON - BULAC - PATAG
+        ("Santa Maria Town Proper", "Catmon", 6.0),
+        ("Catmon", "Bulac", 2.0),
+        ("Bulac", "San Jose Patag", 4.25),
+
+        # BALASING - SAN JOSE PATAG ROAD
+        ("Balasing", "San Jose Patag", 3.5),
+
+        # CAYPOMBO - MAG-ASAWANG SAPA
+        ("Caypombo", "Mag-asawang Sapa", 4.16),
+        ("Mag-asawang Sapa", "Guyong", 2.0),
+    ]
+
+    for start_name, end_name, distance_km in roads:
+        add_road_if_missing(
+            start_name,
+            end_name,
+            distance_km,
+            one_way=0
+        )
+
+    print("Santa Maria road network added or already exists.")
