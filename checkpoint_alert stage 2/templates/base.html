@@ -6,7 +6,7 @@
   <title>{% block title %}Checkpoint Alert{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
-<body>
+<body class="{{ 'dashboard-page' if request.endpoint == 'dashboard' else '' }}"></body>
   {% set ep = request.endpoint %}
   <header class="topbar">
     <div class="wrap">

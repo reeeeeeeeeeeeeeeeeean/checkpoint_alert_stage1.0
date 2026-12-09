@@ -15,4 +15,5 @@
   <label class="check"><input type="checkbox" name="one_way" {{ 'checked' if (request.form.get('one_way') if request.method == 'POST' else road.one_way) }}> One-way (From to To only)</label>
   <div><button class="btn">Save changes</button> <a class="btn secondary" href="{{ url_for('roads_page') }}">Cancel</a></div>
 </form>
+<div class="dashboard-footer-halftone"></div>
 {% endblock %}
